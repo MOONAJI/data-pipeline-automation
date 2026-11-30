@@ -95,9 +95,23 @@ def retail_pipeline():
             """))
         finally:
             con.close()
+    
+    @task
+    def export_monthly_revenue() -> str:
+        import duckdb
+        from pathlib import Path
 
+        out = Path(DB_PATH).parent.parent / "data" / "export" / "monthly_revenue.csv"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        con = duckdb.connect(str(DB_PATH), read_only=True)
+        try:
+            con.sql(f"COPY dw.mart_monthly_revenue TO '{out}' (HEADER, DELIMITER ',')")
+        finally:
+            con.close()
+        return str(out)
+    
     loaded = extract_load(check_source_files())
-    loaded >> dbt_run >> dbt_test >> report()
+    loaded >> dbt_run >> dbt_test >> report() >> export_monthly_revenue()
 
 
 retail_pipeline()
